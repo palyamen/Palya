@@ -3,12 +3,14 @@ name: MIRROR Backend Checks
 on:
   push:
     branches:
+      - main
       - mirror-1.0
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
   pull_request:
     branches:
+      - main
       - mirror-1.0
     paths:
       - "backend/**"

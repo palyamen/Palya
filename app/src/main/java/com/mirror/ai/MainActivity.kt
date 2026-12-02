@@ -3,300 +3,202 @@ package com.mirror.ai
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
-import android.graphics.Typeface
-import android.text.InputType
 import android.view.Gravity
-import android.view.ViewGroup
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
-    private var paused = false
-    private var conversationId: String? = null
-    private lateinit var systemStatus: TextView
-    private lateinit var pauseButton: Button
-    private lateinit var serverAddress: EditText
-    private lateinit var accessToken: EditText
-    private lateinit var messageInput: EditText
-    private lateinit var chatOutput: TextView
-    private lateinit var sendQuickButton: Button
-    private lateinit var sendFullButton: Button
+    private val memoryFile = "mirror_memory.json"
+    private lateinit var output: TextView
+    private lateinit var input: EditText
+    private lateinit var memoryStatus: TextView
+    private lateinit var scroll: ScrollView
+    private var history = JSONArray()
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(18, 15, 20)
         window.navigationBarColor = Color.rgb(18, 15, 20)
+        history = loadMemory()
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(20), dp(18), dp(28))
+            setPadding(dp(16), dp(18), dp(16), dp(22))
             setBackgroundColor(Color.rgb(18, 15, 20))
         }
-        val scroll = ScrollView(this).apply { addView(page) }
+        scroll = ScrollView(this)
+        scroll.addView(page)
 
-        page.addView(label("M I R R O R", 29, Color.rgb(224, 177, 99), true))
-        page.addView(label("MULTI-MIND AI SYSTEM", 12, Color.LTGRAY, true, 4))
-        page.addView(panel("ASTRA", "Главный интеллект и координатор пяти специализированных модулей."))
-        systemStatus = label("Система ожидает подключения сервера", 13, Color.LTGRAY, false, 4)
-        page.addView(systemStatus)
+        page.addView(text("M I R R O R", 28, Color.rgb(224, 177, 99), true, Gravity.CENTER))
+        page.addView(text("АВТОНОМНОЕ ЛОКАЛЬНОЕ ЯДРО", 12, Color.LTGRAY, true, Gravity.CENTER))
+        page.addView(panel("ASTRA · ГЛАВНЫЙ ИНТЕЛЛЕКТ",
+            "Координация пяти модулей: LOGIC, SKEPTIC, CREATOR, ARCHIVIST и STRATEGIST."))
+        page.addView(panel("БЕЗ СЕРВЕРА И ПАРОЛЕЙ",
+            "Приложение не запрашивает адрес сервера, API-ключ или регистрацию. Основные данные хранятся прямо в памяти приложения."))
+        memoryStatus = text("", 13, Color.rgb(160, 205, 170), false, Gravity.CENTER)
+        page.addView(memoryStatus)
 
-        pauseButton = Button(this).apply {
-            text = "Приостановить отправку"
-            setOnClickListener { togglePause() }
-        }
-        page.addView(pauseButton)
-
-        page.addView(label("СЕРВЕР", 16, Color.rgb(224, 177, 99), true, 20))
-        serverAddress = field("HTTPS-адрес сервера, например https://mirror.example.com", false)
-        serverAddress.setText(getSharedPreferences("mirror", MODE_PRIVATE).getString("server", ""))
-        page.addView(serverAddress)
-
-        page.addView(label("КЛЮЧ ДОСТУПА", 13, Color.LTGRAY, true, 10))
-        accessToken = field("Токен MIRROR API", true)
-        page.addView(accessToken)
-        page.addView(Button(this).apply {
-            text = "Проверить сервер"
-            setOnClickListener { checkServer() }
-        })
-
-        page.addView(label("ЧАТ С ASTRA", 16, Color.rgb(224, 177, 99), true, 20))
-        chatOutput = TextView(this).apply {
-            text = "Здесь появятся ответы ASTRA. Для работы нужны размещённый сервер и настроенная на нём языковая модель."
+        page.addView(text("ЛОКАЛЬНАЯ ПАМЯТЬ", 15, Color.rgb(224, 177, 99), true, Gravity.CENTER))
+        output = TextView(this).apply {
             textSize = 14f
-            setTextColor(Color.rgb(225, 220, 215))
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setTextColor(Color.rgb(232, 226, 220))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             setBackgroundColor(Color.rgb(35, 29, 37))
+            text = renderHistory()
         }
-        page.addView(chatOutput, matchWrap())
-        messageInput = field("Напиши сообщение ASTRA…", false).apply {
-            minLines = 3
-            maxLines = 6
-            gravity = Gravity.TOP
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        }
-        page.addView(messageInput)
-        sendQuickButton = Button(this).apply {
-            text = "Отправить ASTRA"
-            setOnClickListener { sendMessage("quick") }
-        }
-        page.addView(sendQuickButton)
-        sendFullButton = Button(this).apply {
-            text = "Спросить весь совет интеллектов"
-            setOnClickListener { sendMessage("full") }
-        }
-        page.addView(sendFullButton)
+        page.addView(output, LinearLayout.LayoutParams(-1, dp(310)))
 
-        page.addView(label("СОВЕТ ИНТЕЛЛЕКТОВ", 16, Color.rgb(224, 177, 99), true, 22))
-        listOf(
-            "LOGIC" to "Аналитик: логика, факты и расчёты.",
-            "SKEPTIC" to "Критик: ошибки, слабые места и риски.",
-            "CREATOR" to "Изобретатель: идеи и альтернативы.",
-            "ARCHIVIST" to "Хранитель: контекст и история проекта.",
-            "STRATEGIST" to "Стратег: планы и последствия."
-        ).forEach { page.addView(panel(it.first, it.second)) }
+        input = EditText(this).apply {
+            hint = "Запиши мысль или задачу для памяти MIRROR…"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            textSize = 15f
+            minLines = 2
+            maxLines = 5
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(Color.rgb(42, 36, 44))
+        }
+        page.addView(input, marginParams())
 
-        page.addView(panel("БЕЗОПАСНОСТЬ",
-            "Ключ языковой модели хранится только на сервере. Приложение использует отдельный токен доступа. Соединение разрешено только по HTTPS."))
+        page.addView(Button(this).apply {
+            text = "СОХРАНИТЬ В ПАМЯТЬ"
+            setOnClickListener { saveEntry() }
+        }, marginParams())
+
+        page.addView(Button(this).apply {
+            text = "ЭКСПОРТ ПАМЯТИ"
+            setOnClickListener { exportMemory() }
+        }, marginParams())
+
+        page.addView(Button(this).apply {
+            text = "ОЧИСТИТЬ ЭКРАН"
+            setOnClickListener { output.text = "Экран очищен. Записи в памяти не удалены." }
+        }, marginParams())
+
+        page.addView(panel("СОВЕТ ИНТЕЛЛЕКТОВ",
+            "LOGIC — анализ · SKEPTIC — проверка · CREATOR — идеи · ARCHIVIST — память · STRATEGIST — планы"))
+        page.addView(panel("ЧЕСТНО О ВОЗМОЖНОСТЯХ",
+            "Сейчас это автономная оболочка с настоящим локальным хранилищем. Генеративная языковая модель ещё не встроена: без неё приложение не сможет вести свободный разговор на уровне ChatGPT. Я не буду выдавать сохранение текста за работающий ИИ."))
+        updateMemoryStatus()
         setContentView(scroll)
     }
 
-    private fun field(hintText: String, secret: Boolean): EditText =
-        EditText(this).apply {
-            hint = hintText
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            inputType = if (secret) {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            } else {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            }
-            setBackgroundColor(Color.rgb(42, 36, 44))
+    private fun loadMemory(): JSONArray {
+        return try {
+            val f = File(filesDir, memoryFile)
+            if (f.exists()) JSONArray(f.readText()) else JSONArray()
+        } catch (_: Exception) {
+            JSONArray()
         }
-
-    private fun matchWrap() = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-    ).apply { bottomMargin = dp(10) }
-
-    private fun togglePause() {
-        paused = !paused
-        systemStatus.text = if (paused) "Отправка сообщений приостановлена" else "Система готова к подключению"
-        pauseButton.text = if (paused) "Возобновить отправку" else "Приостановить отправку"
-        setSendEnabled(!paused)
     }
 
-    private fun setSendEnabled(enabled: Boolean) {
-        if (::sendQuickButton.isInitialized) sendQuickButton.isEnabled = enabled
-        if (::sendFullButton.isInitialized) sendFullButton.isEnabled = enabled
+    private fun persistMemory() {
+        openFileOutput(memoryFile, MODE_PRIVATE).use {
+            it.write(history.toString(2).toByteArray(Charsets.UTF_8))
+        }
     }
 
-    private fun serverBase(): String? {
-        val base = serverAddress.text.toString().trim().trimEnd('/')
-        if (!base.startsWith("https://") || base.length < 12) return null
-        return base
-    }
-
-    private fun checkServer() {
-        val base = serverBase()
-        if (base == null) {
-            systemStatus.text = "Укажи полный HTTPS-адрес сервера"
+    private fun saveEntry() {
+        val value = input.text.toString().trim()
+        if (value.isEmpty()) {
+            memoryStatus.text = "Сначала напиши, что сохранить."
             return
         }
-        getSharedPreferences("mirror", MODE_PRIVATE).edit().putString("server", base).apply()
-        systemStatus.text = "Проверяю сервер…"
-        Thread {
-            var result = "Сервер недоступен. Проверь адрес и настройки."
-            var good = false
-            var connection: HttpURLConnection? = null
+        val entry = JSONObject().apply {
+            put("id", System.currentTimeMillis().toString())
+            put("time", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()))
+            put("text", value)
+            put("type", "user_memory")
+        }
+        history.put(entry)
+        try {
+            persistMemory()
+            input.text.clear()
+            output.text = renderHistory()
+            updateMemoryStatus()
+            scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        } catch (_: Exception) {
+            memoryStatus.text = "Не удалось записать файл памяти."
+        }
+    }
+
+    private fun renderHistory(): String {
+        if (history.length() == 0) return "Память пока пуста. Записи будут сохраняться на этом телефоне даже после закрытия приложения."
+        val lines = ArrayList<String>()
+        val start = maxOf(0, history.length() - 80)
+        for (i in start until history.length()) {
+            val item = history.optJSONObject(i) ?: continue
+            lines.add("• ${item.optString("time")}\n${item.optString("text")}")
+        }
+        return lines.joinToString("\n\n")
+    }
+
+    private fun updateMemoryStatus() {
+        memoryStatus.text = "Сохранено записей: ${history.length()} · локально на телефоне"
+    }
+
+    private fun exportMemory() {
+        try {
+            val intent = android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(android.content.Intent.EXTRA_TITLE, "MIRROR-memory.json")
+            }
+            startActivityForResult(intent, 41)
+        } catch (_: Exception) {
+            memoryStatus.text = "Экспорт недоступен на этом устройстве."
+        }
+    }
+
+    @Deprecated("Deprecated in Android API, retained for broad device compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 41 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
             try {
-                connection = (URL("$base/health").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 8000
-                    readTimeout = 8000
+                contentResolver.openOutputStream(uri)?.use {
+                    it.write(history.toString(2).toByteArray(Charsets.UTF_8))
                 }
-                if (connection.responseCode == 200) {
-                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                    if (json.optString("service") == "MIRROR API" && json.optString("status") == "ok") {
-                        good = true
-                        result = if (json.optBoolean("ai_connected", false)) {
-                            "Сервер и модель ИИ настроены."
-                        } else {
-                            "Сервер доступен, но модель или ключи ещё не настроены."
-                        }
-                    } else {
-                        result = "Получен неизвестный ответ сервера."
-                    }
-                } else {
-                    result = "Ответ сервера: HTTP ${connection.responseCode}"
-                }
+                memoryStatus.text = "Экспорт памяти завершён."
             } catch (_: Exception) {
-                result = "Не удалось подключиться по HTTPS."
-            } finally {
-                connection?.disconnect()
+                memoryStatus.text = "Не удалось экспортировать память."
             }
-            runOnUiThread {
-                systemStatus.text = result
-                systemStatus.setTextColor(if (good) Color.rgb(150, 205, 160) else Color.LTGRAY)
-            }
-        }.start()
+        }
     }
 
-    private fun sendMessage(mode: String) {
-        if (paused) return
-        val base = serverBase()
-        val token = accessToken.text.toString().trim()
-        val message = messageInput.text.toString().trim()
-        if (base == null) {
-            systemStatus.text = "Сначала укажи HTTPS-адрес сервера"
-            return
-        }
-        if (token.isEmpty()) {
-            systemStatus.text = "Введи токен доступа MIRROR"
-            return
-        }
-        if (message.isEmpty()) {
-            systemStatus.text = "Напиши сообщение ASTRA"
-            return
-        }
-        getSharedPreferences("mirror", MODE_PRIVATE).edit().putString("server", base).apply()
-        setSendEnabled(false)
-        systemStatus.text = "ASTRA обрабатывает запрос…"
-        appendChat("\n\nТы: $message\n\nASTRA: думаю…")
-        Thread {
-            var result: String
-            var newConversation: String? = conversationId
-            try {
-                val connection = (URL("$base/v1/chat").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 12000
-                    readTimeout = 90000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    setRequestProperty("Authorization", "Bearer $token")
-                }
-                val payload = JSONObject().apply {
-                    put("message", message)
-                    put("mode", mode)
-                    conversationId?.let { put("conversation_id", it) }
-                }
-                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                if (code in 200..299) {
-                    val json = JSONObject(body)
-                    newConversation = json.optString("conversation_id").takeIf { it.isNotBlank() }
-                    val consulted = json.optJSONArray("consulted_agents")
-                    val names = mutableListOf<String>()
-                    if (consulted != null) {
-                        for (i in 0 until consulted.length()) names.add(consulted.optString(i))
-                    }
-                    result = json.optString("answer", "Пустой ответ сервера")
-                    if (names.isNotEmpty()) result += "\n\nСоветовали: " + names.joinToString(", ")
-                } else {
-                    val detail = try { JSONObject(body).optString("detail") } catch (_: Exception) { "" }
-                    result = when (code) {
-                        401 -> "Токен доступа не принят. Проверь его."
-                        503 -> "Сервер ещё не настроен: нужны ключ модели и токен."
-                        else -> "Ошибка сервера HTTP $code. $detail"
-                    }
-                }
-                connection.disconnect()
-            } catch (_: Exception) {
-                result = "Не удалось связаться с сервером. Проверь подключение к интернету и адрес."
-            }
-            runOnUiThread {
-                conversationId = newConversation
-                appendChat("\n\nASTRA: $result")
-                systemStatus.text = "Готова" 
-                setSendEnabled(!paused)
-                messageInput.text.clear()
-            }
-        }.start()
+    private fun marginParams() = LinearLayout.LayoutParams(-1, -2).apply {
+        topMargin = dp(9)
+        bottomMargin = dp(5)
     }
 
-    private fun appendChat(text: String) {
-        chatOutput.append(text)
-    }
-
-    private fun label(textValue: String, size: Int, color: Int, bold: Boolean, top: Int = 0): TextView =
+    private fun text(value: String, size: Int, color: Int, bold: Boolean, gravityValue: Int) =
         TextView(this).apply {
-            text = textValue
+            text = value
             textSize = size.toFloat()
             setTextColor(color)
-            gravity = Gravity.CENTER
-            if (bold) setTypeface(typeface, Typeface.BOLD)
-            setPadding(dp(4), dp(top), dp(4), dp(10))
+            gravity = gravityValue
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(dp(5), dp(8), dp(5), dp(8))
         }
 
-    private fun panel(heading: String, body: String): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(12), dp(15), dp(12))
-            setBackgroundColor(Color.rgb(35, 29, 37))
-            val title = TextView(this@MainActivity).apply {
-                text = heading
-                textSize = 14f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.rgb(224, 177, 99))
-            }
-            val description = TextView(this@MainActivity).apply {
-                text = body
-                textSize = 13f
-                setTextColor(Color.rgb(220, 215, 210))
-                setPadding(0, dp(5), 0, 0)
-            }
-            addView(title)
-            addView(description)
-            layoutParams = matchWrap()
-        }
+    private fun panel(heading: String, body: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(13), dp(11), dp(13), dp(11))
+        setBackgroundColor(Color.rgb(35, 29, 37))
+        addView(text(heading, 14, Color.rgb(224, 177, 99), true, Gravity.START))
+        addView(text(body, 13, Color.rgb(220, 215, 210), false, Gravity.START))
+        layoutParams = marginParams()
+    }
 }

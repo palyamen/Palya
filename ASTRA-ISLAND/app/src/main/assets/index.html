@@ -23,7 +23,7 @@ button{border:1px solid #ffffff66;background:#173d35cc;color:white;border-radius
 const status=document.getElementById('status');
 if(!window.THREE){status.innerHTML='Нужен интернет для загрузки 3D-движка';return;}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc6d5);scene.fog=new THREE.Fog(0x9bc6d5,95,180);
-const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,300);camera.position.set(78,66,82);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,300);camera.position.set(68,54,72);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;document.body.insertBefore(renderer.domElement,document.body.firstChild);
 scene.add(new THREE.HemisphereLight(0xd8efff,0x526044,1.15));
 const sun=new THREE.DirectionalLight(0xffe3b7,1.35);sun.position.set(-35,65,25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-65;sun.shadow.camera.right=65;sun.shadow.camera.top=65;sun.shadow.camera.bottom=-65;scene.add(sun);
@@ -60,13 +60,14 @@ function tree(x,z,s=1){const g=new THREE.Group();const trunk=new THREE.Mesh(new 
 const blockColors=[0xb89b70,0xc98e58,0x86a96b,0xa8b7b0,0xd3b77b];const blocks=[];
 function makeBlock(x,z,i){const mesh=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),new THREE.MeshStandardMaterial({color:blockColors[i%5],roughness:.8}));mesh.position.set(x,2.2,z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.block=true;scene.add(mesh);blocks.push(mesh);}
 for(let i=0;i<25;i++)makeBlock((i%5-2)*3.1-8,(Math.floor(i/5)-2)*3.1-5,i);
+function makeCapsule(radius,length,material){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,length,10),material);body.position.y=0;g.add(body);const capTop=new THREE.Mesh(new THREE.SphereGeometry(radius,10,8),material);capTop.position.y=length/2;g.add(capTop);const capBottom=new THREE.Mesh(new THREE.SphereGeometry(radius,10,8),material);capBottom.position.y=-length/2;g.add(capBottom);return g;}
 function makeAstra(){const root=new THREE.Group();const skin=new THREE.MeshStandardMaterial({color:0xf0c6a7,roughness:.82}),hair=new THREE.MeshStandardMaterial({color:0x211b22,roughness:.95}),coat=new THREE.MeshStandardMaterial({color:0x8c5364,roughness:.9}),dark=new THREE.MeshStandardMaterial({color:0x292c39,roughness:1});
-const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.62,.95,4,8),coat);torso.position.y=2.1;torso.castShadow=true;root.add(torso);
+const torso=makeCapsule(.62,.95,coat);torso.position.y=2.1;torso.castShadow=true;root.add(torso);
 const head=new THREE.Mesh(new THREE.SphereGeometry(.53,12,10),skin);head.position.y=3.25;head.castShadow=true;root.add(head);
 const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.57,12,10,0,Math.PI*2,0,Math.PI*.62),hair);hairCap.position.set(0,3.38,-.08);root.add(hairCap);
-for(let side of [-1,1]){const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.95,3,6),hair);lock.position.set(side*.43,2.8,-.18);lock.rotation.z=side*-.12;root.add(lock);}
+for(let side of [-1,1]){const lock=makeCapsule(.16,.95,hair);lock.position.set(side*.43,2.8,-.18);lock.rotation.z=side*-.12;root.add(lock);}
 const skirt=new THREE.Mesh(new THREE.ConeGeometry(.78,.8,10),coat);skirt.position.y=1.35;root.add(skirt);
-for(let side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.8,3,6),dark);leg.position.set(side*.27,.55,0);leg.name='leg'+side;root.add(leg);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.8,3,6),coat);arm.position.set(side*.72,2.15,0);arm.rotation.z=side*-.22;root.add(arm);}
+for(let side of [-1,1]){const leg=makeCapsule(.18,.8,dark);leg.position.set(side*.27,.55,0);leg.name='leg'+side;root.add(leg);const arm=makeCapsule(.16,.8,coat);arm.position.set(side*.72,2.15,0);arm.rotation.z=side*-.22;root.add(arm);}
 const eyes=new THREE.Mesh(new THREE.SphereGeometry(.045,6,6),new THREE.MeshStandardMaterial({color:0x38252a}));eyes.position.set(-.19,3.29,.48);root.add(eyes);const eye2=eyes.clone();eye2.position.x=.19;root.add(eye2);
 root.position.set(0,1.2,0);root.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(root);return root;}
 const astra=makeAstra();let auto=true,dragged=null,view=0,walkTime=0,target=new THREE.Vector3(14,1.2,12),move={forward:false,back:false,left:false,right:false};let apiBase='',apiToken='',apiConnected=false,apiBusy=false,lastRemote=0;
@@ -85,7 +86,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last
 let dx=0,dz=0;if(move.forward)dz-=1;if(move.back)dz+=1;if(move.left)dx-=1;if(move.right)dx+=1;
 if(auto&&!dx&&!dz){if(apiConnected&&now-lastRemote>18000)remoteThink();if(!apiConnected&&now>nextThink){target.set((Math.random()-.5)*72,1.2,(Math.random()-.5)*72);nextThink=now+7000+Math.random()*8000;status.innerHTML='Астра выбрала новое место<br>Свободное исследование';}dx=target.x-astra.position.x;dz=target.z-astra.position.z;if(Math.hypot(dx,dz)<2){dx=0;dz=0;}}
 const len=Math.hypot(dx,dz);if(len>.1){dx/=len;dz/=len;astra.position.x=THREE.MathUtils.clamp(astra.position.x+dx*dt*3.3,-45,45);astra.position.z=THREE.MathUtils.clamp(astra.position.z+dz*dt*3.3,-45,45);astra.rotation.y=Math.atan2(dx,dz);astra.children.forEach(o=>{if(o.name.startsWith('leg'))o.rotation.x=Math.sin(walkTime*9+(o.name==='leg1'?Math.PI:0))*.45;});}else{astra.children.forEach(o=>{if(o.name.startsWith('leg'))o.rotation.x*=.8;});}
-const desired=new THREE.Vector3(astra.position.x+([78,60,0][view]),[66,42,30][view],astra.position.z+([82,65,55][view]));camera.position.lerp(desired,dt*.7);camera.lookAt(astra.position.x,1,astra.position.z);
+const desired=new THREE.Vector3(astra.position.x+([68,54,0][view]),[54,36,24][view],astra.position.z+([72,62,42][view]));camera.position.lerp(desired,dt*.7);camera.lookAt(astra.position.x,1,astra.position.z);
 water.position.y=-1.7+Math.sin(now*.0005)*.08;renderer.render(scene,camera);}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});

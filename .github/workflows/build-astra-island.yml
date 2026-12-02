@@ -13,6 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Bundle Three.js engine into app assets
+        run: |
+          mkdir -p ASTRA-ISLAND/app/src/main/assets
+          curl --fail --location --retry 3 https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o ASTRA-ISLAND/app/src/main/assets/three.min.js
+          test -s ASTRA-ISLAND/app/src/main/assets/three.min.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

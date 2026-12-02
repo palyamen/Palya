@@ -14,7 +14,7 @@ button{border:1px solid #ffffff66;background:#173d35cc;color:white;border-radius
 <div id="pad"><button data-move="forward">▲</button><button data-move="left">◀</button><button data-move="back">▼</button><button data-move="right">▶</button></div>
 <div id="actions"><button id="auto" class="active">АВТОНОМИЯ: ВКЛ</button><button id="api">MIRROR API</button><button id="add">＋ БЛОК</button><button id="view">КАМЕРА</button></div>\n<div id="apiPanel"><b>Подключение мозга MIRROR</b><div style="font-size:11px;opacity:.8;margin:5px 0">Адрес сервера с HTTPS и токен доступа. Ключ модели вводится только на сервере.</div><input id="apiUrl" placeholder="https://твой-сервер.example"><input id="apiToken" type="password" placeholder="MIRROR access token"><button id="apiConnect">ПОДКЛЮЧИТЬ</button><button id="apiClose">ЗАКРЫТЬ</button><div id="apiMessage" style="font-size:11px;margin-top:7px">Пока работает локальное автономное поведение</div></div>
 <div id="hint">Перетаскивай блоки · Астра гуляет самостоятельно</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="three.min.js"></script>
 <script>
 (()=>{
 const status=document.getElementById('status');

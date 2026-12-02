@@ -1,0 +1,29 @@
+name: Build ASTRA MIRROR Island APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ASTRA-ISLAND/**"
+      - ".github/workflows/build-astra-island.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.9"
+          build-root-directory: ASTRA-ISLAND
+          arguments: assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ASTRA-MIRROR-Island-APK
+          path: ASTRA-ISLAND/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

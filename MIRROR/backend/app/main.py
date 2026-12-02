@@ -11,7 +11,7 @@ from typing import Literal
 from uuid import uuid4
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException\nfrom fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-app = FastAPI(title="MIRROR API", version="0.1.0")
+app = FastAPI(title="MIRROR API", version="0.1.0")\napp.add_middleware(\n    CORSMiddleware,\n    allow_origins=["*"],\n    allow_credentials=False,\n    allow_methods=["GET", "POST", "OPTIONS"],\n    allow_headers=["Authorization", "Content-Type"],\n)
 DB_PATH = Path(settings.mirror_db_path)
 
 

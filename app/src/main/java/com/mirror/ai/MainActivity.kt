@@ -167,7 +167,7 @@ class MainActivity : Activity() {
                     val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                     if (json.optString("service") == "MIRROR API" && json.optString("status") == "ok") {
                         good = true
-                        result = if (json.optBoolean("ai_connected", false)) {
+                        result = if (json.optBoolean("ai_configured", false)) {
                             "Сервер и модель ИИ настроены."
                         } else {
                             "Сервер доступен, но модель или ключи ещё не настроены."

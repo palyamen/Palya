@@ -25,4 +25,4 @@ This branch starts the backend foundation:
 2. Install: `pip install -r backend/requirements.txt`
 3. Run from `MIRROR/backend`: `uvicorn app.main:app --host 0.0.0.0 --port 8000`
 
-Never commit real API keys. For production, replace SQLite with PostgreSQL + pgvector, add TLS, rate limits, encrypted secrets, backups, and user-controlled memory management.
+Never commit real API keys. The island client connects from its **MIRROR API** panel using the deployed HTTPS base URL and `MIRROR_ACCESS_TOKEN`; keep `LLM_API_KEY` only on the server. The `/v1/island/think` endpoint returns a bounded target and a short reason; the client can fall back to local wandering if the server is unavailable. For production, add rate limits, encrypted secrets, backups, and user-controlled memory management.

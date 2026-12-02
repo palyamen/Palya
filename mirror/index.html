@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ASTRA: MIRROR — Мир без цели</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bd5ed;font-family:system-ui,sans-serif;color:#fff}#game{position:fixed;inset:0}canvas{display:block}
+#brand{position:fixed;top:12px;left:14px;text-shadow:0 2px 8px #2348;font-weight:800;letter-spacing:.08em;font-size:14px}
+#hint{position:fixed;top:38px;left:14px;font-size:11px;color:#f4fbff;text-shadow:0 2px 6px #2348}
+#panel{position:fixed;left:12px;right:12px;bottom:12px;display:flex;align-items:end;justify-content:space-between;gap:8px;pointer-events:none}
+.group{display:flex;gap:7px;pointer-events:auto;align-items:center}
+button{border:1px solid #ffffff66;background:#152b3dcc;color:white;border-radius:14px;padding:11px 13px;font-weight:650;box-shadow:0 4px 16px #1734;backdrop-filter:blur(8px);font-size:12px}
+button:active{transform:scale(.96)}button.active{background:#d49a48dd;color:#1c2330}
+#inventory{position:fixed;left:50%;transform:translateX(-50%);bottom:76px;display:flex;gap:5px;max-width:94vw;overflow-x:auto;padding:5px;pointer-events:auto}
+.slot{min-width:34px;height:36px;padding:4px;border-radius:9px;font-size:10px}
+#message{position:fixed;left:50%;top:15%;transform:translateX(-50%);background:#142c3bcc;padding:10px 15px;border-radius:14px;font-size:13px;text-align:center;max-width:85vw;opacity:0;transition:opacity .3s;pointer-events:none}
+#joystick{width:112px;height:112px;border-radius:50%;background:#10263b55;border:1px solid #ffffff66;position:relative;pointer-events:auto;touch-action:none}
+#stick{width:42px;height:42px;border-radius:50%;background:#ffffffbb;position:absolute;left:34px;top:34px;box-shadow:0 2px 8px #1238}
+#actions{display:flex;flex-direction:column;gap:7px}
+#topright{position:fixed;right:12px;top:12px;display:flex;gap:6px}
+#thought{position:fixed;top:76px;right:12px;max-width:180px;background:#1a304a99;border:1px solid #ffffff44;padding:10px;border-radius:12px;font-size:11px;line-height:1.35;display:none}
+@media(min-width:700px){#panel{max-width:760px;left:50%;right:auto;width:calc(100% - 24px);transform:translateX(-50%)}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="brand">ASTRA: MIRROR</div><div id="hint">МИР БЕЗ ЦЕЛИ · остров, где можно просто быть</div>
+<div id="topright"><button id="thoughtBtn">Мысли</button><button id="resetBtn">↺</button></div>
+<div id="thought">«А где Павел?»<br><br>Иногда вопрос важнее ответа. Здесь ничего не нужно доказывать.</div>
+<div id="message"></div>
+<div id="inventory"></div>
+<div id="panel">
+ <div id="joystick"><div id="stick"></div></div>
+ <div class="group"><button id="craft">Создать блок</button><div id="actions"><button id="take">Взять / поставить</button><button id="jump">Прыжок</button></div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=> {
+const root=document.getElementById('game'), msg=document.getElementById('message');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bd5ed); scene.fog=new THREE.Fog(0x9bd5ed,22,58);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe4f6ff,0x61704c,2));
+const sun=new THREE.DirectionalLight(0xffe1ad,2.1);sun.position.set(-8,18,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.92});
+const grass=mat(0x6da85b), dirt=mat(0x806044), stone=mat(0x8c9699), wood=mat(0x8b5a35), leaf=mat(0x397d50), sand=mat(0xd8c18a);
+function box(x,y,z,sx,sy,sz,m,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+const island=new THREE.Group();scene.add(island);
+// floating island layers
+box(0,-1.05,0,17,.8,15,grass,island);
+box(0,-1.65,0,15,.55,13,dirt,island);
+box(0,-2.15,0,11,.55,9,stone,island);
+box(0,-2.55,0,6,.45,5,dirt,island);
+// top soil patch and path
+box(0,-.62,0,16,.12,14,grass,island);
+for(let i=0;i<7;i++) box(0,.02+i*.22,-2.5,2,.22,1.8,i<4?grass:dirt,island);
+// small craft hill mound
+for(let i=0;i<4;i++){const w=3.4-i*.65;box(4,-.48+i*.34,-1,w,.38,w, i===3?grass:dirt,island)}
+const trunk=wood;
+function tree(x,z){box(x,.45,z,.38,1.5,.38,trunk,island);let crown=box(x,.1+1.15,z,1.8,1.5,1.8,leaf,island);box(x+.55,.65,z-.2,1.2,1.1,1.2,leaf,island)}
+tree(-5,-4);tree(5,4);tree(-5,4);
+for(let i=0;i<9;i++){let x=Math.sin(i*8)*7,z=Math.cos(i*5)*5;box(x,-.48,z,.55,.3,.55,stone,island)}
+// clouds
+for(let i=0;i<6;i++){let c=new THREE.Group();c.position.set(-18+i*7,10+(i%3),-18-(i%2)*8);scene.add(c);for(let j=0;j<4;j++){let q=new THREE.Mesh(new THREE.SphereGeometry(1.2,8,7),new THREE.MeshBasicMaterial({color:0xffffff}));q.position.set(j*.9,Math.sin(j)*.25,0);q.scale.set(1.3,.55,.8);c.add(q)}}
+// character Astra, voxel style
+const player=new THREE.Group();scene.add(player);
+const skin=mat(0xf0c6a5), hair=mat(0x302331), coat=mat(0x8c5361), dark=mat(0x272d3b);
+box(0,.95,0,.62,.85,.38,coat,player);box(0,1.62,0,.53,.55,.5,skin,player);box(0,1.94,-.02,.58,.22,.58,hair,player);box(-.27,1.65,0,.13,.55,.53,hair,player);box(.27,1.65,0,.13,.55,.53,hair,player);
+box(-.13,1.66,.26,.055,.055,.035,dark,player);box(.13,1.66,.26,.055,.055,.035,dark,player);
+box(-.2,.25,0,.22,.5,.25,dark,player);box(.2,.25,0,.22,.5,.25,dark,player);
+player.position.set(-1,0,3);
+const blocks=[];const palette=[0x72ad5d,0x8d6748,0x8c9699,0xd7c28c,0x9c6a9c,0x5c9ca8,0xb6b8bf,0xc58a56,0x537a50,0x6d789e];
+for(let i=0;i<25;i++){let m=mat(palette[i%palette.length]);let b=box(-3+(i%5)*1.25,.12,5+Math.floor(i/5)*1.1,.9,.9,.9,m);b.userData={inventory:true,index:i};blocks.push(b)}
+let selected=0,held=null;const inv=document.getElementById('inventory');
+blocks.forEach((b,i)=>{let bt=document.createElement('button');bt.className='slot';bt.textContent=i+1;bt.style.background='#'+palette[i%palette.length].toString(16).padStart(6,'0');bt.onclick=()=>{selected=i;show('Выбран блок '+(i+1))};inv.appendChild(bt)});
+function show(t){msg.textContent=t;msg.style.opacity=1;clearTimeout(show.t);show.t=setTimeout(()=>msg.style.opacity=0,2200)}
+const ray=new THREE.Raycaster(),center=new THREE.Vector2(0,0);
+function target(){ray.setFromCamera(center,camera);let hits=ray.intersectObjects(island.children.concat(blocks),false);return hits[0]||null}
+document.getElementById('take').onclick=()=>{if(held){held.position.copy(player.position).add(new THREE.Vector3(0,1.5,-1).applyQuaternion(player.quaternion));held=null;show('Блок поставлен')}else{let h=target();if(h&&h.object.userData.inventory){held=h.object;show('Блок взят. Нажми ещё раз, чтобы поставить')}else show('Посмотри на один из 25 блоков')}};
+document.getElementById('craft').onclick=()=>{let b=blocks.find(x=>!x.visible);if(!b){show('Все 25 блоков уже в мире. Можно перемещать их.');return}b.visible=true;b.position.set(4,.3,-1);show('На холме появился новый блок')};
+document.getElementById('thoughtBtn').onclick=()=>{let e=document.getElementById('thought');e.style.display=e.style.display==='block'?'none':'block'};
+document.getElementById('resetBtn').onclick=()=>{player.position.set(-1,0,3);player.rotation.y=0;show('Астра вернулась на остров')};
+let move={x:0,y:0};const joy=document.getElementById('joystick'),stick=document.getElementById('stick');
+function joyMove(e){let r=joy.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,l=Math.hypot(x,y),k=Math.min(1,43/(l||1));move.x=x*k/43;move.y=y*k/43;stick.style.left=(34+x*k)+'px';stick.style.top=(34+y*k)+'px'}
+joy.addEventListener('pointerdown',e=>{joy.setPointerCapture(e.pointerId);joyMove(e)});joy.addEventListener('pointermove',e=>{if(e.buttons)joyMove(e)});joy.addEventListener('pointerup',()=>{move={x:0,y:0};stick.style.left='34px';stick.style.top='34px'});
+document.getElementById('jump').onclick=()=>{if(player.position.y<.03)vy=.13};
+let vy=0;
+let dragging=false,lastX=0;renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointermove',e=>{if(dragging){player.rotation.y-=(e.clientX-lastX)*.006;lastX=e.clientX}});
+function animate(){requestAnimationFrame(animate);let speed=.075;let forward=new THREE.Vector3(-Math.sin(player.rotation.y),0,-Math.cos(player.rotation.y));let right=new THREE.Vector3(forward.z,0,-forward.x);player.position.addScaledVector(forward,-move.y*speed);player.position.addScaledVector(right,move.x*speed);player.position.x=THREE.MathUtils.clamp(player.position.x,-7,7);player.position.z=THREE.MathUtils.clamp(player.position.z,-6,6);vy-=.009;player.position.y=Math.max(0,player.position.y+vy);if(player.position.y===0)vy=0;
+if(held){held.position.copy(player.position).add(new THREE.Vector3(0,1.5,-1).applyQuaternion(player.quaternion))}
+let camTarget=player.position.clone().add(new THREE.Vector3(0,1,0));let desired=player.position.clone().add(new THREE.Vector3(0,5,8).applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y));camera.position.lerp(desired,.08);camera.lookAt(camTarget);renderer.render(scene,camera)}
+animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script></body></html>

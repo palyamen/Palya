@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: mirror-astra-api
+    runtime: docker
+    rootDir: MIRROR/backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: MIRROR_ACCESS_TOKEN
+        generateValue: true
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: gpt-4o-mini
+      - key: LLM_API_BASE
+        value: https://api.openai.com/v1
+      - key: MIRROR_DB_PATH
+        value: /var/data/mirror.db

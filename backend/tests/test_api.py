@@ -14,7 +14,7 @@ def test_health_endpoint_is_public_and_does_not_claim_ai_when_unconfigured():
         response = client.get("/health")
         assert response.status_code == 200
         assert response.json()["service"] == "MIRROR API"
-        assert response.json()["ai_connected"] is False
+        assert response.json()["ai_configured"] is False
     finally:
         settings.mirror_access_token, settings.llm_api_key, settings.llm_model = old
 

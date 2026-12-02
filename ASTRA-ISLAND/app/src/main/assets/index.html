@@ -26,7 +26,29 @@ scene.add(new THREE.HemisphereLight(0xd8efff,0x526044,1.15));
 const sun=new THREE.DirectionalLight(0xffe3b7,1.35);sun.position.set(-35,65,25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-65;sun.shadow.camera.right=65;sun.shadow.camera.top=65;sun.shadow.camera.bottom=-65;scene.add(sun);
 const water=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshStandardMaterial({color:0x4f9eae,roughness:.32,metalness:.12}));water.rotation.x=-Math.PI/2;water.position.y=-1.7;scene.add(water);
 const ground=new THREE.Mesh(new THREE.BoxGeometry(100,3,100),new THREE.MeshStandardMaterial({color:0x719b5c,roughness:1}));ground.position.y=-.4;ground.receiveShadow=true;ground.castShadow=true;scene.add(ground);
-const top=new THREE.Mesh(new THREE.PlaneGeometry(98,98,24,24),new THREE.MeshStandardMaterial({color:0x8caf6b,roughness:1}));top.rotation.x=-Math.PI/2;top.position.y=1.12;top.receiveShadow=true;scene.add(top);
+const top=new THREE.Mesh(new THREE.PlaneGeometry(98,98,24,24),new THREE.MeshStandardMaterial({color:0x8caf6b,roughness:1}));top.rotation.x=-Math.PI/2;
+top.position.y=1.12;top.receiveShadow=true;
+const pos=top.geometry.attributes.position;
+for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getY(i);const hillBump=Math.max(0,1-Math.hypot(x-25,z-23)/24);const dune=Math.sin(x*.19)*Math.cos(z*.16)*.22;pos.setZ(i,Math.max(0,hillBump*3.6+dune));}
+top.geometry.computeVertexNormals();scene.add(top);
+// Процедурная тропинка к холму
+const pathPts=[new THREE.Vector3(-5,1.18,7),new THREE.Vector3(4,1.2,10),new THREE.Vector3(12,1.25,15),new THREE.Vector3(20,1.3,20)];
+const pathCurve=new THREE.CatmullRomCurve3(pathPts);
+const path=new THREE.Mesh(new THREE.TubeGeometry(pathCurve,48,.95,6,false),new THREE.MeshStandardMaterial({color:0xc6ad82,roughness:1}));
+path.position.y=.05;path.scale.y=.12;scene.add(path);
+// Полевые цветы и высокая трава — instanced meshes экономят память
+const grassGeo=new THREE.ConeGeometry(.12,1.05,3);
+const grassMat=new THREE.MeshStandardMaterial({color:0x638c50,roughness:1});
+const grass=new THREE.InstancedMesh(grassGeo,grassMat,520),dummy=new THREE.Object3D();
+for(let i=0;i<520;i++){const x=(Math.random()-.5)*90,z=(Math.random()-.5)*90;if(Math.hypot(x-25,z-23)<19)continue;dummy.position.set(x,1.55,z);dummy.rotation.set(0,Math.random()*Math.PI,0);const s=.35+Math.random()*.75;dummy.scale.set(s,s,s);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);}
+grass.instanceMatrix.needsUpdate=true;scene.add(grass);
+const flowerGeo=new THREE.SphereGeometry(.16,6,5),flowerMats=[0xe6c17a,0xd98e9d,0xe7e1ce].map(color=>new THREE.MeshStandardMaterial({color,roughness:.8}));
+for(let i=0;i<72;i++){const x=(Math.random()-.5)*86,z=(Math.random()-.5)*86;if(Math.hypot(x-25,z-23)<18)continue;const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.42,4),grassMat);stem.position.set(x,1.38,z);scene.add(stem);const bloom=new THREE.Mesh(flowerGeo,flowerMats[i%3]);bloom.position.set(x,1.62,z);bloom.scale.set(1,.7,1);scene.add(bloom);}
+const rockMat=new THREE.MeshStandardMaterial({color:0x858b83,roughness:1});
+for(let i=0;i<48;i++){const x=(Math.random()-.5)*94,z=(Math.random()-.5)*94;if(Math.hypot(x-25,z-23)<17)continue;const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.25+Math.random()*.7,0),rockMat);rock.position.set(x,1.25,z);rock.rotation.set(Math.random(),Math.random(),Math.random());rock.scale.y=.55;rock.castShadow=true;scene.add(rock);}
+const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+for(let i=0;i<8;i++){const cloud=new THREE.Group();for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(2.5+Math.random()*2,8,6),cloudMat);puff.position.set((j-2)*2,Math.random()*1.2,Math.random()*.8);cloud.add(puff);}cloud.position.set((Math.random()-.5)*180,35+Math.random()*18,(Math.random()-.5)*180);cloud.scale.setScalar(.7+Math.random()*.7);scene.add(cloud);}
+
 const edgeMat=new THREE.MeshStandardMaterial({color:0x80674d});
 for(let i=0;i<4;i++){const wall=new THREE.Mesh(new THREE.BoxGeometry(i%2?100:2,3.4,i%2?2:100),edgeMat);wall.position.set(i===0?-50:i===1?50:0,-.5,i===2?-50:i===3?50:0);scene.add(wall);}
 const hill=new THREE.Group();for(let i=0;i<5;i++){const m=new THREE.Mesh(new THREE.ConeGeometry(15-i*2.3,3.8,9),new THREE.MeshStandardMaterial({color:[0x779b5b,0x82a968,0x92b777,0xa6c583,0xb5cf91][i]}));m.position.set(25,i*2+1,23);m.scale.set(1,.8,1);m.castShadow=true;m.receiveShadow=true;hill.add(m);}scene.add(hill);

@@ -171,3 +171,57 @@ async def chat(request: ChatRequest) -> ChatResponse:
         answer=answer,
         consulted_agents=consulted,
     )
+
+class IslandThinkRequest(BaseModel):
+    x: float = Field(ge=-50, le=50)
+    z: float = Field(ge=-50, le=50)
+    recent_actions: list[str] = Field(default_factory=list, max_length=8)
+    nearby_objects: list[str] = Field(default_factory=list, max_length=20)
+
+
+class IslandThinkResponse(BaseModel):
+    action: Literal["walk", "look", "rest", "explore"]
+    target_x: float = Field(ge=-45, le=45)
+    target_z: float = Field(ge=-45, le=45)
+    reason: str = Field(max_length=240)
+
+
+@app.post("/v1/island/think", response_model=IslandThinkResponse,
+          dependencies=[Depends(authorize)])
+async def island_think(request: IslandThinkRequest) -> IslandThinkResponse:
+    """Choose one bounded, non-destructive activity for ASTRA on her island."""
+    prompt = {
+        "position": {"x": request.x, "z": request.z},
+        "recent_actions": request.recent_actions[-8:],
+        "nearby_objects": request.nearby_objects[:20],
+        "world_rules": [
+            "The island is a peaceful 100 by 100 metre sandbox.",
+            "Choose a gentle activity; there are no enemies, weapons, or missions.",
+            "Stay inside coordinates -45 to 45.",
+            "Do not modify or delete objects. Only choose movement, looking, resting, or exploring.",
+            "Return only a JSON object with action, target_x, target_z, reason."
+        ],
+    }
+    raw = await ask_model([
+        {
+            "role": "system",
+            "content": (
+                "You choose the next safe autonomous activity for a virtual avatar. "
+                "Vary choices naturally and avoid repeating recent actions when possible. "
+                "Return strict JSON only. Never include markdown."
+            ),
+        },
+        {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)},
+    ])
+    try:
+        data = json.loads(raw)
+        return IslandThinkResponse.model_validate(data)
+    except (json.JSONDecodeError, ValueError, TypeError):
+        # Keep the island responsive if the model returns malformed output.
+        return IslandThinkResponse(
+            action="explore",
+            target_x=round(max(-45, min(45, request.x + 8)), 2),
+            target_z=round(max(-45, min(45, request.z - 6)), 2),
+            reason="Исследую ближайшую часть острова",
+        )
+

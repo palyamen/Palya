@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ASTRA: MIRROR</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc8df;font-family:system-ui;color:#fff;touch-action:none}canvas{display:block;width:100vw;height:100vh}
+#top{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 8px #27434c}
+#brand{font-weight:800;letter-spacing:2px;font-size:14px}#sub{font-size:10px;opacity:.85}
+#hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#173d35bb;border:1px solid #ffffff55;border-radius:20px;padding:8px 14px;font-size:11px;white-space:nowrap;pointer-events:none}
+#controls{position:fixed;bottom:52px;left:14px;display:flex;gap:8px}button{border:1px solid #ffffff66;background:#173d35cc;color:white;border-radius:14px;padding:10px 13px;font-weight:600;font-size:12px}#right{position:fixed;bottom:52px;right:14px;display:flex;gap:8px}
+</style></head><body><canvas id="c"></canvas>
+<div id="top"><div><div id="brand">ASTRA: MIRROR</div><div id="sub">ОСТРОВ 100 × 100 м · МИР БЕЗ ЦЕЛИ</div></div><div id="sub">25 блоков</div></div>
+<div id="controls"><button id="left">◀</button><button id="forward">▲</button><button id="back">▼</button><button id="rightMove">▶</button></div>
+<div id="right"><button id="craft">＋ БЛОК</button><button id="reset">ВИД</button></div>
+<div id="hint">Перетаскивай блоки пальцем · двигай Астру кнопками</div>
+<script>
+const c=document.getElementById('c'),ctx=c.getContext('2d');let W,H,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw()}addEventListener('resize',resize);
+const blocks=[];for(let i=0;i<25;i++)blocks.push({x:((i%5)-2)*1.7,y:(Math.floor(i/5)-2)*1.5,z:0,color:['#b8a078','#c98e58','#86a96b','#a8b7b0','#d3b77b'][i%5]});
+let cam={x:0,y:0,zoom:1},astra={x:0,y:0,walk:0},selected=-1,drag=false,last=null;
+function iso(x,y,z=0){let s=Math.min(W,H)*.010*cam.zoom;return {x:W*.5+(x-cam.x-y+cam.y)*s*.72,y:H*.53+(x-cam.x+y-cam.y)*s*.36-z*s*.8}}
+function poly(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
+function diamond(x,y,z,col){let p=iso(x,y,z),s=Math.min(W,H)*.010*cam.zoom;poly([{x:p.x,y:p.y-s*.35},{x:p.x+s*.72,y:p.y},{x:p.x,y:p.y+s*.35},{x:p.x-s*.72,y:p.y}],col,'#365c4677')}
+function cube(b){let p=iso(b.x,b.y,b.z),s=Math.min(W,H)*.010*cam.zoom*.72,h=s*.72;poly([{x:p.x-s,y:p.y},{x:p.x,y:p.y+s*.48},{x:p.x,y:p.y+s*.48-h},{x:p.x-s,y:p.y-h}],b.color,'#425c4777');poly([{x:p.x,y:p.y+s*.48},{x:p.x+s,y:p.y},{x:p.x+s,y:p.y-h},{x:p.x,y:p.y+s*.48-h}],shade(b.color,-22),'#425c4777');poly([{x:p.x-s,y:p.y-h},{x:p.x,y:p.y-h-s*.48},{x:p.x+s,y:p.y-h},{x:p.x,y:p.y-h+s*.48}],shade(b.color,22),'#425c4777')}
+function shade(hex,a){let n=parseInt(hex.slice(1),16),r=Math.max(0,Math.min(255,(n>>16)+a)),g=Math.max(0,Math.min(255,((n>>8)&255)+a)),b=Math.max(0,Math.min(255,(n&255)+a));return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('')}
+function draw(){if(!W)return;ctx.clearRect(0,0,W,H);let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#83b9d5');sky.addColorStop(.65,'#d4e5d7');sky.addColorStop(1,'#e7d8b7');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+// sea
+ctx.fillStyle='#72aebc';ctx.fillRect(0,H*.59,W,H*.41);
+// bounded square island
+let a=iso(-50,-50),b=iso(50,-50),d=iso(-50,50),e=iso(50,50);
+poly([{x:a.x,y:a.y},{x:b.x,y:b.y},{x:e.x,y:e.y},{x:d.x,y:d.y}], '#83a96e','#527b60');
+poly([{x:a.x,y:a.y+8},{x:b.x,y:b.y+8},{x:e.x,y:e.y+8},{x:d.x,y:d.y+8}], '#8a694b');
+for(let i=-45;i<=45;i+=10){let p=iso(i,-50),q=iso(i,50);ctx.strokeStyle='#ffffff18';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();p=iso(-50,i);q=iso(50,i);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}
+// hill
+for(let r=5;r>=1;r--){let p=iso(27,23,r*1.1);ctx.fillStyle=['#7b9d60','#87a96a','#93b577','#a2c17e','#b4ce8d'][5-r];ctx.beginPath();ctx.ellipse(p.x,p.y,Math.max(14,r*12),Math.max(6,r*5),0,0,Math.PI*2);ctx.fill()}
+let hp=iso(27,23,6);ctx.fillStyle='#ead6a4';ctx.beginPath();ctx.arc(hp.x,hp.y,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#31533d';ctx.font='11px system-ui';ctx.fillText('ГОРКА · СОЗДАНИЕ',hp.x-48,hp.y-17);
+blocks.forEach(cube);
+// simple voxel-style feminine Astra avatar
+let p=iso(astra.x,astra.y,.2),s=Math.min(W,H)*.010*cam.zoom;
+ctx.save();ctx.translate(p.x,p.y+Math.sin(astra.walk)*2);
+ctx.fillStyle='#4b3543';ctx.beginPath();ctx.ellipse(0,0,s*.65,s*.28,0,0,Math.PI*2);ctx.fill();
+poly([{x:-s*.38,y:-s*.15},{x:s*.38,y:-s*.15},{x:s*.28,y:-s*1.05},{x:-s*.28,y:-s*1.05}],'#783f54');
+ctx.fillStyle='#e7b99d';ctx.fillRect(-s*.23,-s*1.58,s*.46,s*.48);
+ctx.fillStyle='#302333';ctx.beginPath();ctx.arc(0,-s*1.65,s*.32,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(-s*.32,-s*1.7,s*.13,s*.72);ctx.fillRect(s*.19,-s*1.7,s*.13,s*.72);
+ctx.fillStyle='#fff';ctx.fillRect(-s*.13,-s*1.39,s*.06,s*.035);ctx.fillRect(s*.07,-s*1.39,s*.06,s*.035);
+ctx.strokeStyle='#9b5b59';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,-s*1.27,s*.09,.15,Math.PI-.15);ctx.stroke();
+ctx.restore();
+ctx.fillStyle='#24483c';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('АСТРА',p.x,p.y-s*1.95);ctx.textAlign='left';
+ctx.fillStyle='#24483ccc';ctx.font='11px system-ui';ctx.fillText('100 м',W*.5-18,H*.95);
+}
+function pointer(e){let r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function down(e){let q=pointer(e),best=-1,bd=1e9;blocks.forEach((b,i)=>{let p=iso(b.x,b.y,b.z),dd=Math.hypot(p.x-q.x,p.y-q.y);if(dd<Math.min(W,H)*.055&&dd<bd){best=i;bd=dd}});if(best>=0){selected=best;drag=true;last=q;c.setPointerCapture(e.pointerId)}}
+function move(e){if(!drag||selected<0)return;let q=pointer(e),dx=q.x-last.x,dy=q.y-last.y,s=Math.min(W,H)*.010*cam.zoom;blocks[selected].x+=dx/(s*1.44);blocks[selected].y+=dy/(s*.72);last=q;draw()}
+function up(){drag=false;selected=-1}c.addEventListener('pointerdown',down);c.addEventListener('pointermove',move);c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+function step(dx,dy){astra.x=Math.max(-48,Math.min(48,astra.x+dx));astra.y=Math.max(-48,Math.min(48,astra.y+dy));astra.walk+=.8;draw()}
+[['left',-1,0],['rightMove',1,0],['forward',0,-1],['back',0,1]].forEach(([id,x,y])=>{let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();step(x,y)})});
+document.getElementById('craft').onclick=()=>{blocks.push({x:27+Math.random()*5-2.5,y:23+Math.random()*5-2.5,z:Math.random()*2,color:['#b8a078','#c98e58','#86a96b','#d3b77b'][blocks.length%4]});document.querySelector('#top div:last-child').textContent=blocks.length+' блоков';draw()};
+document.getElementById('reset').onclick=()=>{cam={x:0,y:0,zoom:1};draw()};resize();
+</script></body></html>

@@ -146,7 +146,7 @@ async def health() -> dict[str, object]:
         "status": "ok",
         "service": "MIRROR API",
         "version": "0.2.0",
-        "ai_connected": configured,
+        "ai_configured": configured,
     }
 
 
